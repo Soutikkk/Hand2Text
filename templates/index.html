@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Handwriting → Text | OCR</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="bg-blob"></div>
+    <div class="bg-blob-2"></div>
+
+    <div class="container">
+        <h1>Handwriting → Text</h1>
+
+        <div class="card">
+            <div class="upload-area" id="drop-zone">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <p>Drag & drop your handwritten image or click to browse</p>
+                <img id="image-preview" src="" alt="Image Preview">
+                <input type="file" id="file-input" accept=".jpg, .jpeg, .png">
+            </div>
+
+            <div class="btn-container">
+                <button id="convert-btn">Convert Now</button>
+            </div>
+
+            <div class="loading" id="loader">
+                <div class="spinner"></div>
+                <p>Decoding handwriting...</p>
+            </div>
+
+            <div class="result-area" id="result-area">
+                <div class="result-header">
+                    <h2>Extracted Text</h2>
+                    <button id="copy-btn"><i class="far fa-copy"></i> Copy</button>
+                </div>
+                <textarea id="output-text" readonly></textarea>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        Powered by Tesseract OCR • Futuristic AI Interface
+    </div>
+
+    <script>
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const preview = document.getElementById('image-preview');
+        const convertBtn = document.getElementById('convert-btn');
+        const loader = document.getElementById('loader');
+        const resultArea = document.getElementById('result-area');
+        const outputText = document.getElementById('output-text');
+        const copyBtn = document.getElementById('copy-btn');
+
+        // Trigger file input
+        dropZone.onclick = () => fileInput.click();
+
+        // Handle file selection
+        fileInput.onchange = (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                displayPreview(file);
+            }
+        };
+
+        // Drag & Drop
+        dropZone.ondragover = (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        };
+
+        dropZone.ondragleave = () => dropZone.classList.remove('dragover');
+
+        dropZone.ondrop = (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.match('image.*')) {
+                fileInput.files = e.dataTransfer.files;
+                displayPreview(file);
+            }
+        };
+
+        function displayPreview(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                preview.src = e.target.result;
+                preview.style.display = 'block';
+                dropZone.querySelector('i').style.display = 'none';
+                dropZone.querySelector('p').style.display = 'none';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Upload and Convert
+        convertBtn.onclick = async () => {
+            const file = fileInput.files[0];
+            if (!file) {
+                alert('Please select an image first.');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            // UI State
+            convertBtn.disabled = true;
+            loader.style.display = 'block';
+            resultArea.style.display = 'none';
+
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    outputText.value = data.text || "No text could be detected.";
+                    resultArea.style.display = 'block';
+                } else {
+                    alert('Error: ' + (data.error || 'Failed to process image'));
+                }
+            } catch (err) {
+                alert('An error occurred. Make sure the server is running and Tesseract is installed.');
+                console.error(err);
+            } finally {
+                convertBtn.disabled = false;
+                loader.style.display = 'none';
+            }
+        };
+
+        // Copy Feature
+        copyBtn.onclick = () => {
+            outputText.select();
+            document.execCommand('copy');
+            const originalText = copyBtn.innerHTML;
+            copyBtn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+            setTimeout(() => {
+                copyBtn.innerHTML = originalText;
+            }, 2000);
+        };
+    </script>
+</body>
+</html>
